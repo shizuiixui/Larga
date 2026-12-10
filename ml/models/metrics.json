@@ -1,0 +1,51 @@
+{
+  "trained_at_utc": "2026-12-10T05:22:44Z",
+  "data_source": "synthetic_bootstrap",
+  "dataset_rows": 4032,
+  "train_rows": 3225,
+  "test_rows": 807,
+  "best_duration_model": "LinearRegression",
+  "duration_benchmarks": {
+    "LinearRegression": {
+      "mae_minutes": 5.7,
+      "rmse_minutes": 7.22
+    },
+    "RandomForest": {
+      "mae_minutes": 5.83,
+      "rmse_minutes": 7.43
+    },
+    "XGBoost": {
+      "mae_minutes": 5.75,
+      "rmse_minutes": 7.4
+    },
+    "LightGBM": {
+      "mae_minutes": 5.7,
+      "rmse_minutes": 7.23
+    }
+  },
+  "crowd_classifier": {
+    "model": "LGBMClassifier",
+    "macro_f1": 0.806,
+    "accuracy": 0.848,
+    "label_source": "proxy_cold_start"
+  },
+  "feature_columns": [
+    "hour_sin",
+    "hour_cos",
+    "dow_sin",
+    "dow_cos",
+    "is_weekend",
+    "is_payday",
+    "is_ph_holiday",
+    "origin_rain_mm",
+    "dest_rain_mm",
+    "origin_is_rainy",
+    "dest_is_rainy",
+    "is_rush_hour",
+    "is_provincial_exodus",
+    "route_lingayen_to_cubao",
+    "route_cubao_to_lingayen",
+    "route_lingayen_to_pasay",
+    "route_pasay_to_lingayen"
+  ]
+}
