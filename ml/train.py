@@ -40,7 +40,6 @@ MIN_REAL_ROWS = 100
 
 
 def load_snapshots_from_mongodb() -> pd.DataFrame:
-    """Fetch all route_snapshots documents from MongoDB Atlas sorted by time."""
     mongodb_uri = os.getenv("MONGODB_URI")
     db_name = os.getenv("MONGODB_DB_NAME", "larga")
     if not mongodb_uri:

@@ -6,7 +6,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-# Fixed list of routes in v1 so one-hot columns are always in the same order
 ROUTE_IDS: list[str] = [
     "lingayen-to-cubao",
     "cubao-to-lingayen",
