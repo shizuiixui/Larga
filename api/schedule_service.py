@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SCHEDULES_PATH = PROJECT_ROOT / "data" / "victory_liner_schedules.json"
+SCHEDULES_PATH = PROJECT_ROOT / "data" / "victory_liner_schedules.json" 
 
 # Estimated extra boarding/queue buffer by predicted crowd level (minutes)
 CROWD_QUEUE_BUFFER: dict[str, int] = {
@@ -37,6 +37,7 @@ def find_upcoming_buses(
         return []
 
     trips = route_data["trips"]
+    fares_by_class = route_data.get("fares_php", {})
     candidates: list[dict[str, Any]] = []
 
     for day_offset in (0, 1):
@@ -54,12 +55,15 @@ def find_upcoming_buses(
             )
             diff_mins = int(round((trip_dt - depart_ph).total_seconds() / 60.0))
             if diff_mins >= 0:
+                fare = fares_by_class.get(trip["bus_class"], {})
                 candidates.append(
                     {
                         "time_24h": trip["time"],
                         "time_12h": _format_12h(trip["time"]),
                         "bus_class": trip["bus_class"],
                         "service_type": trip["service_type"],
+                        "fare_regular_php": fare.get("regular"),
+                        "fare_discounted_php": fare.get("discounted_20pct"),
                         "minutes_until_departure": diff_mins,
                         "is_next_day": day_offset == 1,
                     }

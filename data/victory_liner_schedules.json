@@ -1,10 +1,13 @@
 {
   "operator": "Victory Liner",
-  "note": "Official posted schedules; trip schedules are subject to change without prior notice.",
+  "note": "Official posted schedules; trip schedules and estimated fares are subject to change without prior notice. 20% Student/Senior/PWD discounts apply at terminal ticket booths.",
   "routes": {
     "lingayen-to-cubao": {
       "origin": "Lingayen Terminal, Pangasinan",
       "destination": "Cubao, Quezon City",
+      "fares_php": {
+        "2x2 Class": { "regular": 590, "discounted_20pct": 472 }
+      },
       "trips": [
         { "time": "01:00", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
         { "time": "02:00", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
@@ -31,6 +34,9 @@
     "cubao-to-lingayen": {
       "origin": "Cubao, Quezon City",
       "destination": "Lingayen Terminal, Pangasinan",
+      "fares_php": {
+        "2x2 Class": { "regular": 590, "discounted_20pct": 472 }
+      },
       "trips": [
         { "time": "01:00", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
         { "time": "03:00", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
@@ -58,6 +64,10 @@
     "lingayen-to-pasay": {
       "origin": "Lingayen Terminal, Pangasinan",
       "destination": "Pasay Terminal / Rotonda",
+      "fares_php": {
+        "2x2 Class": { "regular": 607, "discounted_20pct": 486 },
+        "Deluxe": { "regular": 611, "discounted_20pct": 489 }
+      },
       "trips": [
         { "time": "03:00", "bus_class": "Deluxe", "service_type": "Express" },
         { "time": "03:30", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
@@ -79,6 +89,10 @@
     "pasay-to-lingayen": {
       "origin": "Pasay Terminal / Rotonda",
       "destination": "Lingayen Terminal, Pangasinan",
+      "fares_php": {
+        "2x2 Class": { "regular": 607, "discounted_20pct": 486 },
+        "Deluxe": { "regular": 611, "discounted_20pct": 489 }
+      },
       "trips": [
         { "time": "01:00", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
         { "time": "03:20", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
