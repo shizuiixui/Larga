@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import calendar
 import json
+import math
 import os
 import sys
 import time
@@ -27,9 +28,15 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from api.schedule_service import estimate_wait_and_next_bus, find_upcoming_buses, load_schedules
+from api.schedule_service import (
+    estimate_wait_and_next_bus,
+    find_upcoming_buses,
+    get_trips_for_date,
+    load_schedules,
+)
 from ml.features import (
     CROWD_LABELS,
+    FEATURE_COLUMNS,
     ROUTE_IDS,
     build_feature_frame,
     explain_shap_contributions,
@@ -99,6 +106,21 @@ class PredictRequest(BaseModel):
     )
 
 
+class TripsRequest(BaseModel):
+    route_id: str = Field(..., examples=["lingayen-to-pasay"])
+    date: str | None = Field(
+        default=None,
+        description="Target date in YYYY-MM-DD (PH time), up to 7 days ahead. Defaults to today.",
+    )
+
+
+class LocationEtaRequest(BaseModel):
+    route_id: str = Field(..., examples=["lingayen-to-pasay"])
+    lat: float | None = Field(default=None)
+    lon: float | None = Field(default=None)
+    query: str | None = Field(default=None, max_length=120, examples=["Aguilar, Pangasinan"])
+
+
 class ReportRequest(BaseModel):
     route_id: str = Field(..., examples=["lingayen-to-cubao"])
     terminal_wait_minutes: int = Field(..., ge=0, le=300, examples=[25])
@@ -137,7 +159,7 @@ def _fetch_city_hourly_weather(city_key: str) -> dict[str, dict[str, Any]]:
                 "longitude": loc["lon"],
                 "hourly": "rain,weather_code",
                 "timezone": "Asia/Manila",
-                "forecast_days": 2,
+                "forecast_days": 7,
             },
             timeout=8,
         )
@@ -446,3 +468,343 @@ def get_recent_reports(route_id: str, limit: int = 5) -> dict[str, Any]:
         reports.append(doc)
 
     return {"route_id": route_id, "reports": reports}
+
+
+# ---------------------------------------------------------------------------
+# Phase 4 Helpers & Endpoints: Victory Liner Trip Forecasts + Location ETA
+# ---------------------------------------------------------------------------
+PH_PLACES: dict[str, tuple[str, float, float]] = {
+    "aguilar": ("Aguilar, Pangasinan", 15.8902, 120.2400),
+    "lingayen": ("Lingayen, Pangasinan", 16.0217, 120.2314),
+    "binmaley": ("Binmaley, Pangasinan", 16.0315, 120.2683),
+    "bugallon": ("Bugallon, Pangasinan", 15.9554, 120.2179),
+    "labrador": ("Labrador, Pangasinan", 16.0268, 120.1449),
+    "sual": ("Sual, Pangasinan", 16.0660, 120.0956),
+    "san carlos": ("San Carlos City, Pangasinan", 15.9285, 120.3487),
+    "dagupan": ("Dagupan City, Pangasinan", 16.0433, 120.3333),
+    "calasiao": ("Calasiao, Pangasinan", 16.0124, 120.3574),
+    "mangatarem": ("Mangatarem, Pangasinan", 15.7876, 120.2925),
+    "alaminos": ("Alaminos, Pangasinan", 16.1505, 119.9857),
+    "bolinao": ("Bolinao, Pangasinan", 16.3894, 119.8901),
+    "urdaneta": ("Urdaneta, Pangasinan", 15.9761, 120.5710),
+    "cubao": ("Cubao, Quezon City", 14.6178, 121.0572),
+    "quezon city": ("Quezon City", 14.6760, 121.0437),
+    "pasay": ("Pasay City", 14.5378, 121.0014),
+    "makati": ("Makati City", 14.5547, 121.0244),
+    "bgc": ("BGC, Taguig", 14.5508, 121.0507),
+    "taguig": ("Taguig City", 14.5176, 121.0509),
+    "manila": ("Manila", 14.5995, 120.9842),
+    "mandaluyong": ("Mandaluyong", 14.5794, 121.0359),
+    "ortigas": ("Ortigas, Pasig", 14.5869, 121.0614),
+    "alabang": ("Alabang, Muntinlupa", 14.4167, 121.0439),
+}
+
+
+def _weather_short_label(rain_mm: float, code: int) -> str:
+    if rain_mm >= 4.0 or code >= 63:
+        return "Heavy rain"
+    if rain_mm > 0.1 or code >= 51:
+        return "Light rain"
+    if code >= 2:
+        return "Cloudy"
+    return "Dry"
+
+
+def _concise_shap_tags(
+    shap_vec: np.ndarray,
+    service_type: str,
+    origin_rain: float,
+    dest_rain: float,
+    is_last_trip: bool = False,
+) -> list[dict[str, str]]:
+    """Return 2-3 ultra-scannable tags (no wordy sentences) for mobile trip cards."""
+    by_name = dict(zip(FEATURE_COLUMNS, shap_vec))
+    tags: list[dict[str, str]] = []
+
+    if service_type == "Express":
+        tags.append({"text": "-20m Express", "tone": "good"})
+
+    time_impact = round(float(by_name["hour_sin"] + by_name["hour_cos"] + by_name["is_rush_hour"]))
+    exodus_impact = round(float(by_name["is_provincial_exodus"]))
+    payday_impact = round(float(by_name["is_payday"]))
+    rain_impact = round(
+        float(
+            by_name["origin_rain_mm"]
+            + by_name["origin_is_rainy"]
+            + by_name["dest_rain_mm"]
+            + by_name["dest_is_rainy"]
+        )
+    )
+
+    if exodus_impact >= 4:
+        tags.append({"text": f"+{exodus_impact}m Rush wave", "tone": "warn"})
+    elif time_impact >= 3:
+        tags.append({"text": f"+{time_impact}m Rush", "tone": "warn"})
+    elif time_impact <= -3:
+        tags.append({"text": f"{time_impact}m Off-peak", "tone": "good"})
+
+    if payday_impact >= 3:
+        tags.append({"text": f"+{payday_impact}m Payday", "tone": "warn"})
+
+    if rain_impact >= 2 or (origin_rain > 0.2 or dest_rain > 0.2):
+        tags.append({"text": f"+{max(2, rain_impact)}m Rain", "tone": "warn"})
+    elif len(tags) < 3:
+        tags.append({"text": "Dry roads", "tone": "good"})
+
+    if is_last_trip and len(tags) < 3:
+        tags.append({"text": "Last trip", "tone": "warn"})
+    elif service_type != "Express" and len(tags) < 3:
+        tags.append({"text": "Inner stops", "tone": "neutral"})
+
+    return tags[:3]
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+@app.post("/trips")
+def forecast_trips(req: TripsRequest) -> dict[str, Any]:
+    """
+    Forecast upcoming Victory Liner departures for a route on a target date (up to 7 days ahead).
+    Powers the main mobile & desktop trip cards.
+    """
+    if req.route_id not in ROUTE_META:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown route_id '{req.route_id}'. Choose one of: {ROUTE_IDS}",
+        )
+
+    meta = ROUTE_META[req.route_id]
+    now_ph = datetime.now(PH_TZ)
+    try:
+        date_str, scheduled_trips = get_trips_for_date(
+            route_id=req.route_id,
+            target_date_str=req.date,
+            now_ph=now_ph,
+            schedules=STATE["schedules"],
+        )
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Expected YYYY-MM-DD.")
+
+    target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+    day_diff = (target_date - now_ph.date()).days
+    if day_diff == 0:
+        date_label = f"Today, {target_date.strftime('%b %d')}"
+    elif day_diff == 1:
+        date_label = f"Tomorrow, {target_date.strftime('%b %d')}"
+    else:
+        date_label = target_date.strftime("%a, %b %d")
+
+    # Current/reference weather for origin & destination pills inside Route Card
+    ref_dt = scheduled_trips[0]["depart_dt"] if scheduled_trips else now_ph
+    origin_wx_now = _weather_for_slot(meta["origin_key"], ref_dt)
+    dest_wx_now = _weather_for_slot(meta["dest_key"], ref_dt)
+
+    if not scheduled_trips:
+        return {
+            "route_id": req.route_id,
+            "label": meta["label"],
+            "origin": meta["origin"],
+            "destination": meta["destination"],
+            "date": date_str,
+            "date_label": date_label,
+            "weather": {
+                "origin": {
+                    "label": _weather_short_label(origin_wx_now["rain_mm"], origin_wx_now["weather_code"]),
+                    "rain_mm": origin_wx_now["rain_mm"],
+                },
+                "destination": {
+                    "label": _weather_short_label(dest_wx_now["rain_mm"], dest_wx_now["weather_code"]),
+                    "rain_mm": dest_wx_now["rain_mm"],
+                },
+            },
+            "model_info": {
+                "model": STATE["metrics"].get("best_duration_model", "LightGBM"),
+                "data_source": STATE["metrics"].get("data_source", "synthetic_bootstrap"),
+                "dataset_rows": STATE["metrics"].get("dataset_rows", 0),
+            },
+            "trips": [],
+        }
+
+    raw_rows: list[dict[str, Any]] = []
+    for trip in scheduled_trips:
+        dep_dt = trip["depart_dt"]
+        cal = _get_ph_calendar_flags(dep_dt)
+        owx = _weather_for_slot(meta["origin_key"], dep_dt)
+        dwx = _weather_for_slot(meta["dest_key"], dep_dt)
+        raw_rows.append(
+            {
+                "route_id": req.route_id,
+                **cal,
+                "origin_rain_mm": owx["rain_mm"],
+                "origin_weather_code": owx["weather_code"],
+                "dest_rain_mm": dwx["rain_mm"],
+                "dest_weather_code": dwx["weather_code"],
+            }
+        )
+
+    feature_df = build_feature_frame(pd.DataFrame(raw_rows))
+    duration_preds = STATE["duration_model"].predict(feature_df)
+    crowd_preds = STATE["crowd_model"].predict(feature_df)
+    shap_values = STATE["shap_explainer"].shap_values(feature_df)
+
+    # Identify last trip of the day for helpful badge
+    all_day_trips = STATE["schedules"]["routes"][req.route_id]["trips"]
+    last_trip_time = all_day_trips[-1]["time"] if all_day_trips else ""
+
+    trips_out: list[dict[str, Any]] = []
+    for i, trip in enumerate(scheduled_trips):
+        dep_dt = trip["depart_dt"]
+        crowd_label = CROWD_LABELS[int(crowd_preds[i])]
+        express_adj = -20.0 if trip["service_type"] == "Express" else 0.0
+        road_mins = int(round(max(165.0, float(duration_preds[i]) + express_adj)))
+        arr_dt = dep_dt + timedelta(minutes=road_mins)
+        early_buffer = 25 if crowd_label == "Packed" else (15 if crowd_label == "Moderate" else 10)
+
+        tags = _concise_shap_tags(
+            shap_vec=shap_values[i],
+            service_type=trip["service_type"],
+            origin_rain=raw_rows[i]["origin_rain_mm"],
+            dest_rain=raw_rows[i]["dest_rain_mm"],
+            is_last_trip=(trip["time_24h"] == last_trip_time),
+        )
+
+        trips_out.append(
+            {
+                "time_24h": trip["time_24h"],
+                "time_12h": trip["time_12h"],
+                "arrival_12h": arr_dt.strftime("%I:%M %p").lstrip("0"),
+                "road_minutes": road_mins,
+                "bus_class": "2x2" if trip["bus_class"] == "2x2 Class" else trip["bus_class"],
+                "service_type": trip["service_type"],
+                "fare_regular_php": trip["fare_regular_php"],
+                "fare_discounted_php": trip["fare_discounted_php"],
+                "crowd_level": crowd_label,
+                "early_buffer_minutes": early_buffer,
+                "tags": tags,
+                "is_best": False,
+            }
+        )
+
+    # Mark the fastest trip among the first 5 upcoming options as "Best"
+    window = trips_out[: min(5, len(trips_out))]
+    best_local_idx = int(np.argmin([t["road_minutes"] for t in window]))
+    trips_out[best_local_idx]["is_best"] = True
+
+    return {
+        "route_id": req.route_id,
+        "label": meta["label"],
+        "origin": meta["origin"],
+        "destination": meta["destination"],
+        "date": date_str,
+        "date_label": date_label,
+        "weather": {
+            "origin": {
+                "label": _weather_short_label(origin_wx_now["rain_mm"], origin_wx_now["weather_code"]),
+                "rain_mm": origin_wx_now["rain_mm"],
+            },
+            "destination": {
+                "label": _weather_short_label(dest_wx_now["rain_mm"], dest_wx_now["weather_code"]),
+                "rain_mm": dest_wx_now["rain_mm"],
+            },
+        },
+        "model_info": {
+            "model": STATE["metrics"].get("best_duration_model", "LightGBM"),
+            "data_source": STATE["metrics"].get("data_source", "synthetic_bootstrap"),
+            "dataset_rows": STATE["metrics"].get("dataset_rows", 0),
+        },
+        "trips": trips_out,
+    }
+
+
+@app.post("/location-eta")
+def location_eta(req: LocationEtaRequest) -> dict[str, Any]:
+    """
+    Estimate drive time from a user's GPS coordinates or typed PH town/address
+    to the departure terminal of `route_id` using TomTom Routing API (with fallback).
+    """
+    if req.route_id not in ROUTE_META:
+        raise HTTPException(status_code=400, detail=f"Unknown route_id '{req.route_id}'.")
+
+    origin_terminal = LOCATIONS[ROUTE_META[req.route_id]["origin_key"]]
+    tomtom_key = os.getenv("TOMTOM_API_KEY")
+    if tomtom_key and "your_tomtom_api_key" in tomtom_key:
+        tomtom_key = None
+
+    user_lat, user_lon = req.lat, req.lon
+    place_label = "Current location"
+
+    if (user_lat is None or user_lon is None) and req.query:
+        q_clean = req.query.strip().lower()
+        matched = None
+        for key, val in PH_PLACES.items():
+            if key in q_clean:
+                matched = val
+                break
+
+        if matched:
+            place_label, user_lat, user_lon = matched
+        elif tomtom_key:
+            try:
+                geo_url = f"https://api.tomtom.com/search/2/geocode/{requests.utils.quote(req.query.strip())}.json"
+                gresp = requests.get(
+                    geo_url,
+                    params={"key": tomtom_key, "countrySet": "PH", "limit": 1},
+                    timeout=8,
+                )
+                gresp.raise_for_status()
+                results = gresp.json().get("results", [])
+                if results:
+                    pos = results[0]["position"]
+                    user_lat, user_lon = float(pos["lat"]), float(pos["lon"])
+                    addr = results[0].get("address", {})
+                    place_label = addr.get("municipality") or addr.get("freeformAddress") or req.query.strip()
+            except Exception:
+                pass
+
+    if user_lat is None or user_lon is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Could not locate that address. Try a PH town/city name (e.g. Aguilar, Binmaley, Makati) or tap GPS.",
+        )
+
+    # Calculate drive time via TomTom Routing API (fallback to distance-based estimate)
+    minutes_to_terminal: int | None = None
+    distance_km: float | None = None
+    if tomtom_key:
+        try:
+            url = (
+                f"https://api.tomtom.com/routing/1/calculateRoute/"
+                f"{user_lat},{user_lon}:{origin_terminal['lat']},{origin_terminal['lon']}/json"
+            )
+            rresp = requests.get(
+                url,
+                params={"key": tomtom_key, "traffic": "true", "travelMode": "car"},
+                timeout=8,
+            )
+            rresp.raise_for_status()
+            routes = rresp.json().get("routes", [])
+            if routes:
+                summary = routes[0]["summary"]
+                minutes_to_terminal = max(3, int(round(summary["travelTimeInSeconds"] / 60.0)))
+                distance_km = round(summary["lengthInMeters"] / 1000.0, 1)
+        except Exception:
+            pass
+
+    if minutes_to_terminal is None:
+        dist = _haversine_km(user_lat, user_lon, origin_terminal["lat"], origin_terminal["lon"])
+        distance_km = round(dist * 1.25, 1)
+        minutes_to_terminal = max(5, int(round((distance_km / 35.0) * 60.0)))
+
+    return {
+        "label": place_label,
+        "terminal": origin_terminal["name"],
+        "minutes_to_terminal": minutes_to_terminal,
+        "distance_km": distance_km,
+    }

@@ -122,3 +122,57 @@ def estimate_wait_and_next_bus(
         "express_adjustment_minutes": express_adjustment,
         "schedule_note": schedule_note,
     }
+
+
+def get_trips_for_date(
+    route_id: str,
+    target_date_str: str | None,
+    now_ph: datetime,
+    schedules: dict[str, Any],
+) -> tuple[str, list[dict[str, Any]]]:
+    """
+    Return all scheduled Victory Liner trips for `target_date_str` (YYYY-MM-DD).
+    - If `target_date_str` is today (or omitted), returns trips departing on or after `now_ph`.
+    - If `target_date_str` is a future date (up to 7 days ahead), returns all trips for that day.
+    """
+    route_data = schedules["routes"].get(route_id)
+    if not route_data:
+        return now_ph.strftime("%Y-%m-%d"), []
+
+    if target_date_str:
+        target_date = datetime.strptime(target_date_str, "%Y-%m-%d").date()
+    else:
+        target_date = now_ph.date()
+
+    is_today = target_date == now_ph.date()
+    fares_by_class = route_data.get("fares_php", {})
+    results: list[dict[str, Any]] = []
+
+    for trip in route_data["trips"]:
+        hour, minute = map(int, trip["time"].split(":"))
+        depart_dt = now_ph.replace(
+            year=target_date.year,
+            month=target_date.month,
+            day=target_date.day,
+            hour=hour,
+            minute=minute,
+            second=0,
+            microsecond=0,
+        )
+        if is_today and depart_dt < now_ph:
+            continue
+
+        fare = fares_by_class.get(trip["bus_class"], {})
+        results.append(
+            {
+                "time_24h": trip["time"],
+                "time_12h": _format_12h(trip["time"]),
+                "bus_class": trip["bus_class"],
+                "service_type": trip["service_type"],
+                "fare_regular_php": fare.get("regular"),
+                "fare_discounted_php": fare.get("discounted_20pct"),
+                "depart_dt": depart_dt,
+            }
+        )
+
+    return target_date.strftime("%Y-%m-%d"), results
