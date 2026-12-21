@@ -1,0 +1,17 @@
+{
+  "name": "Larga — Pangasinan ↔ Metro Manila Commute Forecaster",
+  "short_name": "Larga",
+  "description": "AI-powered travel time, crowd level, and Victory Liner trip forecaster for Pangasinan <-> Metro Manila.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F5",
+  "theme_color": "#D93829",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
