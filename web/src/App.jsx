@@ -69,7 +69,8 @@ export default function App() {
     try {
       const data = await fetchTripForecasts(routeId, selectedDate);
       setForecast(data);
-      setExpandedIdx(0);
+      const bestIdx = (data.trips || []).findIndex((t) => t.is_best);
+      setExpandedIdx(bestIdx >= 0 ? bestIdx : 0);
     } catch (err) {
       setError(err.message || "Unable to reach Larga API.");
     } finally {
@@ -336,7 +337,8 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setExpressOnly(false);
-                    setExpandedIdx(0);
+                    const bestIdx = allTrips.findIndex((t) => t.is_best);
+                    setExpandedIdx(bestIdx >= 0 ? bestIdx : 0);
                   }}
                   className={`text-[11px] font-semibold px-3.5 py-1 rounded-full transition cursor-pointer ${
                     !expressOnly
@@ -350,7 +352,9 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setExpressOnly(true);
-                    setExpandedIdx(0);
+                    const expTrips = allTrips.filter((t) => t.service_type === "Express");
+                    const bestIdx = expTrips.findIndex((t) => t.is_best);
+                    setExpandedIdx(bestIdx >= 0 ? bestIdx : 0);
                   }}
                   className={`text-[11px] font-semibold px-3.5 py-1 rounded-full transition cursor-pointer ${
                     expressOnly

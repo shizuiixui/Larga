@@ -32,7 +32,9 @@ export default function TripCard({ trip, isExpanded, onToggle, minutesToTerminal
       }}
       className={`rounded-2xl bg-white p-4 space-y-2.5 transition cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.03)] ${
         isExpanded
-          ? "border-2 border-[#D93829]"
+          ? trip.is_best
+            ? "border-2 border-[#D93829]"
+            : "border-2 border-[#18181B]"
           : "border border-[#E5E7EB] hover:border-[#D1D5DB]"
       }`}
     >
