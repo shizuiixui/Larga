@@ -6,7 +6,7 @@
       "origin": "Lingayen Terminal, Pangasinan",
       "destination": "Cubao, Quezon City",
       "fares_php": {
-        "2x2 Class": { "regular": 590, "discounted_20pct": 472 }
+        "2x2 Class": { "regular": 540, "discounted_20pct": 432 }
       },
       "trips": [
         { "time": "01:00", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
@@ -35,7 +35,7 @@
       "origin": "Cubao, Quezon City",
       "destination": "Lingayen Terminal, Pangasinan",
       "fares_php": {
-        "2x2 Class": { "regular": 590, "discounted_20pct": 472 }
+        "2x2 Class": { "regular": 540, "discounted_20pct": 432 }
       },
       "trips": [
         { "time": "01:00", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
@@ -65,8 +65,8 @@
       "origin": "Lingayen Terminal, Pangasinan",
       "destination": "Pasay Terminal / Rotonda",
       "fares_php": {
-        "2x2 Class": { "regular": 607, "discounted_20pct": 486 },
-        "Deluxe": { "regular": 611, "discounted_20pct": 489 }
+        "2x2 Class": { "regular": 557, "discounted_20pct": 446 },
+        "Deluxe": { "regular": 561, "discounted_20pct": 449 }
       },
       "trips": [
         { "time": "03:00", "bus_class": "Deluxe", "service_type": "Express" },
@@ -90,8 +90,8 @@
       "origin": "Pasay Terminal / Rotonda",
       "destination": "Lingayen Terminal, Pangasinan",
       "fares_php": {
-        "2x2 Class": { "regular": 607, "discounted_20pct": 486 },
-        "Deluxe": { "regular": 611, "discounted_20pct": 489 }
+        "2x2 Class": { "regular": 557, "discounted_20pct": 446 },
+        "Deluxe": { "regular": 561, "discounted_20pct": 449 }
       },
       "trips": [
         { "time": "01:00", "bus_class": "2x2 Class", "service_type": "Inner Cities" },
