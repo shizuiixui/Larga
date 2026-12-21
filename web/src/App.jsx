@@ -296,22 +296,24 @@ export default function App() {
           <div className="md:col-span-7 space-y-3">
             {/* Date Picker Pill + All | Express Segmented Control */}
             <div className="flex items-center justify-between gap-2">
-              <div className="relative inline-flex items-center">
-                <select
-                  aria-label="Select travel date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="appearance-none bg-white border border-[#E5E7EB] rounded-full pl-3.5 pr-8 py-1.5 text-xs font-bold text-[#18181B] cursor-pointer outline-none focus:border-[#D93829]"
-                >
-                  {days.map((d) => (
-                    <option key={d.value} value={d.value}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[#6B7280] pointer-events-none absolute right-2.5" />
+              <div className="inline-flex items-center gap-2">
+                <div className="relative inline-flex items-center">
+                  <select
+                    aria-label="Select travel date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="appearance-none bg-white border border-[#E5E7EB] rounded-full pl-3.5 pr-8 py-1.5 text-xs font-bold text-[#18181B] cursor-pointer outline-none focus:border-[#D93829]"
+                  >
+                    {days.map((d) => (
+                      <option key={d.value} value={d.value}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#6B7280] pointer-events-none absolute right-2.5" />
+                </div>
                 {!loading && (
-                  <span className="ml-2 text-xs font-medium text-[#6B7280]">
+                  <span className="text-xs font-medium text-[#6B7280]">
                     ({visibleTrips.length})
                   </span>
                 )}
