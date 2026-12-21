@@ -169,10 +169,8 @@ export default function App() {
     ? allTrips.filter((t) => t.service_type === "Express")
     : allTrips;
 
-  const modelLabel =
-    forecast?.model_info?.data_source === "mongodb_atlas"
-      ? `${forecast.model_info.model} · Live Data`
-      : `${forecast?.model_info?.model || "ML"} + SHAP`;
+  const isLiveModel = forecast?.model_info?.data_source === "mongodb_atlas";
+  const modelLabel = isLiveModel ? "AI Forecast · Live" : "AI Forecast · Beta";
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#18181B] flex flex-col">
@@ -240,11 +238,17 @@ export default function App() {
 
             {/* Desktop-only Live Corridor Conditions & Recent Commuter Reports */}
             <div className="hidden md:block rounded-2xl bg-white border border-[#E5E7EB] p-4 shadow-[0_2px_8px_rgba(0,0,0,0.03)] space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#18181B]">
                   Live Corridor Conditions
                 </span>
-                <span className="text-[11px] font-mono font-semibold text-[#52525B]">
+                <span
+                  className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full ${
+                    isLiveModel
+                      ? "bg-[#DCFCE7] text-[#15803D]"
+                      : "bg-[#FAF8F5] text-[#52525B] border border-[#E5E7EB]"
+                  }`}
+                >
                   {modelLabel}
                 </span>
               </div>
