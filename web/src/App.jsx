@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, Plus, RefreshCw, Users } from "lucide-react";
 import LocationBar from "./components/LocationBar";
 import ReportSheet from "./components/ReportSheet";
 import RouteCard from "./components/RouteCard";
@@ -235,6 +235,23 @@ export default function App() {
               }}
               onSwap={() => setFromLingayen((prev) => !prev)}
             />
+
+            {/* Mobile-only compact live terminal report pulse */}
+            {recentReports.length > 0 && (
+              <div className="md:hidden rounded-2xl bg-white border border-[#E5E7EB] px-3.5 py-2.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Users className="w-3.5 h-3.5 text-[#D93829] shrink-0" strokeWidth={2.2} />
+                  <span className="truncate text-[#52525B]">
+                    <strong className="text-[#18181B]">Terminal pulse:</strong> Wait{" "}
+                    {recentReports[0].terminal_wait_minutes}m · Crowd{" "}
+                    {recentReports[0].crowd_level}/5
+                  </span>
+                </div>
+                <span className="text-[10px] text-[#9CA3AF] shrink-0">
+                  {recentReports[0].timestamp_ph}
+                </span>
+              </div>
+            )}
 
             {/* Desktop-only Live Corridor Conditions & Recent Commuter Reports */}
             <div className="hidden md:block rounded-2xl bg-white border border-[#E5E7EB] p-4 shadow-[0_2px_8px_rgba(0,0,0,0.03)] space-y-3">
