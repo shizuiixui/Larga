@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Plus, RefreshCw, Users } from "lucide-react";
+import { Plus, RefreshCw, Users } from "lucide-react";
+import DatePickerPill from "./components/DatePickerPill";
 import LocationBar from "./components/LocationBar";
 import ReportSheet from "./components/ReportSheet";
 import RouteCard from "./components/RouteCard";
@@ -318,21 +319,11 @@ export default function App() {
             {/* Date Picker Pill + All | Express Segmented Control */}
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex items-center gap-2">
-                <div className="relative inline-flex items-center">
-                  <select
-                    aria-label="Select travel date"
-                    value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    className="appearance-none bg-white border border-[#E5E7EB] rounded-full pl-3.5 pr-8 py-1.5 text-xs font-bold text-[#18181B] cursor-pointer outline-none focus:border-[#D93829]"
-                  >
-                    {days.map((d) => (
-                      <option key={d.value} value={d.value}>
-                        {d.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#6B7280] pointer-events-none absolute right-2.5" />
-                </div>
+                <DatePickerPill
+                  days={days}
+                  value={selectedDate}
+                  onChange={setSelectedDate}
+                />
                 {!loading && (
                   <span className="text-xs font-medium text-[#6B7280]">
                     ({visibleTrips.length})
