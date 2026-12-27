@@ -2,6 +2,8 @@
 
 > **AI-powered commute travel-time, crowd, and Victory Liner trip forecaster for Pangasinan ↔ Metro Manila provincial bus routes.**
 
+**Live App:** [larga-ph.vercel.app](https://larga-ph.vercel.app) *(Beta)*
+
 *Larga* (Filipino-Spanish for *"let's roll / depart now"*) helps provincial commuters decide **which bus trip to take** and **when to head out** — combining live highway traffic, dual-city weather forecasts, Philippine calendar signals (paydays, holidays, Friday/Sunday exodus waves), official Victory Liner timetables, explainable AI (SHAP), and 1-tap crowdsourced terminal reports.
 
 ---
@@ -46,8 +48,8 @@ flowchart LR
 
 ## Tech Stack
 
-- **Frontend (`web/`):** React, JavaScript, Vite, Tailwind CSS v4, Lucide Icons (Mobile-first PWA)
-- **Serving API (`api/`):** FastAPI, Uvicorn, Pydantic
+- **Frontend (`web/`):** React, JavaScript, Vite, Tailwind CSS v4, Lucide Icons — Mobile-first PWA deployed on **Vercel**
+- **Serving API (`api/`):** FastAPI, Uvicorn, Pydantic (with CORS allowlisting, per-IP rate limiting & strict input bounds) — deployed on **Render**
 - **ML & Explainability (`ml/`):** pandas, NumPy, scikit-learn, LightGBM, XGBoost, SHAP, joblib, Jupyter
 - **Automated Data Collector (`collector/`):** Python, GitHub Actions (`cron`), TomTom Routing API, Open-Meteo API, `holidays` (PH)
 - **Database:** MongoDB Atlas (`pymongo`)
@@ -166,9 +168,9 @@ npm run dev
 
 ## Roadmap (v2)
 
-- Retrain models on 3–4 weeks of accumulated real MongoDB Atlas snapshots + real `commuter_reports` crowd labels.
+- Retrain models on 3–4 weeks of accumulated real MongoDB Atlas snapshots + real `commuter_reports` crowd labels (flipping `AI Forecast · Beta` → `AI Forecast · Live`).
 - Expand coverage to Western Pangasinan corridors (**Alaminos** & **Bolinao** ↔ Cubao / Pasay).
-- Deploy FastAPI on Render and React PWA on Vercel.
+- Add real-world **Within ±15 mins Accuracy %** tracking to `ml/models/metrics.json`.
 
 ---
 
