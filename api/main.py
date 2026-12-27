@@ -18,7 +18,7 @@ import pandas as pd
 import requests
 import shap
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from pymongo import DESCENDING, MongoClient
@@ -95,7 +95,36 @@ STATE: dict[str, Any] = {
     "schedules": {},
     "mongo_client": None,
     "weather_cache": {},
+    "rate_limits": {},
 }
+
+
+def _get_client_ip(request: Request) -> str:
+    """Extract client IP safely behind reverse proxies like Render."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _enforce_rate_limit(
+    bucket: str,
+    request: Request,
+    max_requests: int,
+    window_seconds: int = 600,
+) -> None:
+    """Sliding-window in-memory per-IP rate limiter."""
+    now_ts = time.time()
+    cutoff = now_ts - window_seconds
+    key = (bucket, _get_client_ip(request))
+    hits = [ts for ts in STATE["rate_limits"].get(key, []) if ts > cutoff]
+    if len(hits) >= max_requests:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a few minutes and try again.",
+        )
+    hits.append(now_ts)
+    STATE["rate_limits"][key] = hits
 
 # Response Models
 class PredictRequest(BaseModel):
@@ -416,8 +445,9 @@ def predict(req: PredictRequest) -> dict[str, Any]:
 
 
 @app.post("/report")
-def submit_report(req: ReportRequest) -> dict[str, Any]:
+def submit_report(req: ReportRequest, request: Request) -> dict[str, Any]:
     """Save a 1-tap commuter wait-time & crowd report to MongoDB Atlas."""
+    _enforce_rate_limit("report", request, max_requests=5, window_seconds=600)
     if req.route_id not in ROUTE_META:
         raise HTTPException(
             status_code=400,
@@ -733,11 +763,12 @@ def forecast_trips(req: TripsRequest) -> dict[str, Any]:
 
 
 @app.post("/location-eta")
-def location_eta(req: LocationEtaRequest) -> dict[str, Any]:
+def location_eta(req: LocationEtaRequest, request: Request) -> dict[str, Any]:
     """
     Estimate drive time from a user's GPS coordinates or typed PH town/address
     to the departure terminal of `route_id` using TomTom Routing API (with fallback).
     """
+    _enforce_rate_limit("location_eta", request, max_requests=20, window_seconds=600)
     if req.route_id not in ROUTE_META:
         raise HTTPException(status_code=400, detail=f"Unknown route_id '{req.route_id}'.")
 
