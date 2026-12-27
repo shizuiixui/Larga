@@ -241,6 +241,10 @@ export default function App() {
               error={locError}
               onSearchAddress={handleSearchAddress}
               onUseGps={handleUseGps}
+              onClear={() => {
+                setLocationInfo(null);
+                setLocError("");
+              }}
             />
 
             <RouteCard

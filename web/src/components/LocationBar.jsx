@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Crosshair, Loader2, MapPin } from "lucide-react";
+import { Crosshair, Loader2, MapPin, X } from "lucide-react";
 
 export default function LocationBar({
   locationInfo,
@@ -7,6 +7,7 @@ export default function LocationBar({
   error,
   onSearchAddress,
   onUseGps,
+  onClear,
 }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(false);
@@ -64,19 +65,34 @@ export default function LocationBar({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onUseGps}
-          disabled={loading}
-          title="Use current GPS location"
-          className="w-8 h-8 rounded-full bg-[#FAF8F5] border border-[#E5E7EB] flex items-center justify-center shrink-0 hover:border-[#D93829] active:scale-95 transition cursor-pointer disabled:opacity-50"
-        >
-          {loading ? (
-            <Loader2 className="w-3.5 h-3.5 text-[#18181B] animate-spin" />
-          ) : (
-            <Crosshair className="w-3.5 h-3.5 text-[#18181B]" strokeWidth={2.2} />
+        <div className="flex items-center gap-1.5 shrink-0">
+          {locationInfo && !loading && !editing && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                onClear?.();
+              }}
+              title="Clear saved location"
+              className="w-7 h-7 rounded-full bg-[#FAF8F5] border border-[#E5E7EB] flex items-center justify-center text-[#6B7280] hover:text-[#18181B] hover:border-[#D1D5DB] active:scale-95 transition cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={2.2} />
+            </button>
           )}
-        </button>
+          <button
+            type="button"
+            onClick={onUseGps}
+            disabled={loading}
+            title="Use current GPS location"
+            className="w-8 h-8 rounded-full bg-[#FAF8F5] border border-[#E5E7EB] flex items-center justify-center hover:border-[#D93829] active:scale-95 transition cursor-pointer disabled:opacity-50"
+          >
+            {loading ? (
+              <Loader2 className="w-3.5 h-3.5 text-[#18181B] animate-spin" />
+            ) : (
+              <Crosshair className="w-3.5 h-3.5 text-[#18181B]" strokeWidth={2.2} />
+            )}
+          </button>
+        </div>
       </div>
 
       {error && (
