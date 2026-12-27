@@ -145,8 +145,8 @@ class TripsRequest(BaseModel):
 
 class LocationEtaRequest(BaseModel):
     route_id: str = Field(..., examples=["lingayen-to-pasay"])
-    lat: float | None = Field(default=None)
-    lon: float | None = Field(default=None)
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0)
+    lon: float | None = Field(default=None, ge=-180.0, le=180.0)
     query: str | None = Field(default=None, max_length=120, examples=["Aguilar, Pangasinan"])
 
 
@@ -633,6 +633,11 @@ def forecast_trips(req: TripsRequest) -> dict[str, Any]:
 
     target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
     day_diff = (target_date - now_ph.date()).days
+    if day_diff < 0 or day_diff > 7:
+        raise HTTPException(
+            status_code=400,
+            detail="Date must be between today and 7 days ahead (PH time).",
+        )
     if day_diff == 0:
         date_label = f"Today, {target_date.strftime('%b %d')}"
     elif day_diff == 1:
@@ -792,7 +797,7 @@ def location_eta(req: LocationEtaRequest, request: Request) -> dict[str, Any]:
             place_label, user_lat, user_lon = matched
         elif tomtom_key:
             try:
-                geo_url = f"https://api.tomtom.com/search/2/geocode/{requests.utils.quote(req.query.strip())}.json"
+                geo_url = f"https://api.tomtom.com/search/2/geocode/{requests.utils.quote(req.query.strip(), safe='')}.json"
                 gresp = requests.get(
                     geo_url,
                     params={"key": tomtom_key, "countrySet": "PH", "limit": 1},
