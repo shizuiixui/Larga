@@ -551,9 +551,9 @@ PH_PLACES: dict[str, tuple[str, float, float]] = {
 
 
 def _weather_short_label(rain_mm: float, code: int) -> str:
-    if rain_mm >= 4.0 or code >= 63:
+    if rain_mm >= 4.0 or code >= 65:
         return "Heavy rain"
-    if rain_mm > 0.1 or code >= 51:
+    if rain_mm >= 0.5 or code >= 61:
         return "Light rain"
     if code >= 2:
         return "Cloudy"
@@ -656,8 +656,8 @@ def forecast_trips(req: TripsRequest) -> dict[str, Any]:
     else:
         date_label = target_date.strftime("%a, %b %d")
 
-    # Current/reference weather for origin & destination pills inside Route Card
-    ref_dt = scheduled_trips[0]["depart_dt"] if scheduled_trips else now_ph
+    # For Today, show live weather right now; for future days, show first trip's forecast
+    ref_dt = now_ph if day_diff == 0 else (scheduled_trips[0]["depart_dt"] if scheduled_trips else now_ph)
     origin_wx_now = _weather_for_slot(meta["origin_key"], ref_dt)
     dest_wx_now = _weather_for_slot(meta["dest_key"], ref_dt)
 
