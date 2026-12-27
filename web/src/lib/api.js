@@ -12,10 +12,11 @@ async function requestJson(path, options = {}) {
   return data;
 }
 
-export function fetchTripForecasts(routeId, dateStr) {
+export function fetchTripForecasts(routeId, dateStr, signal) {
   return requestJson("/trips", {
     method: "POST",
     body: JSON.stringify({ route_id: routeId, date: dateStr || null }),
+    signal,
   });
 }
 
@@ -38,6 +39,8 @@ export function submitCommuterReport(payload) {
   });
 }
 
-export function fetchRecentReports(routeId, limit = 3) {
-  return requestJson(`/reports/${encodeURIComponent(routeId)}?limit=${limit}`);
+export function fetchRecentReports(routeId, limit = 3, signal) {
+  return requestJson(`/reports/${encodeURIComponent(routeId)}?limit=${limit}`, {
+    signal,
+  });
 }

@@ -64,37 +64,45 @@ export default function App() {
     localStorage.setItem("larga_dir", fromLingayen ? "from_lingayen" : "from_manila");
   }, [hub, fromLingayen]);
 
-  async function loadForecast() {
+  async function loadForecast(signal) {
     setLoading(true);
     setError("");
     try {
-      const data = await fetchTripForecasts(routeId, selectedDate);
+      const data = await fetchTripForecasts(routeId, selectedDate, signal);
+      if (signal?.aborted) return;
       setForecast(data);
       const bestIdx = (data.trips || []).findIndex((t) => t.is_best);
       setExpandedIdx(bestIdx >= 0 ? bestIdx : 0);
     } catch (err) {
+      if (err.name === "AbortError") return;
       setError(err.message || "Unable to reach Larga API.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }
 
-  async function loadReports() {
+  async function loadReports(signal) {
     try {
-      const res = await fetchRecentReports(routeId, 3);
+      const res = await fetchRecentReports(routeId, 3, signal);
+      if (signal?.aborted) return;
       setRecentReports(res.reports || []);
-    } catch {
+    } catch (err) {
+      if (err.name === "AbortError") return;
       setRecentReports([]);
     }
   }
 
   useEffect(() => {
-    loadForecast();
-    loadReports();
+    const controller = new AbortController();
+    loadForecast(controller.signal);
+    loadReports(controller.signal);
     // Re-calculate location ETA if user already set a location
     if (locationInfo?.lastQuery || locationInfo?.lastCoords) {
       refreshLocationForRoute(routeId, locationInfo);
     }
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeId, selectedDate]);
 
