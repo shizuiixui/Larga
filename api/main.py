@@ -125,12 +125,19 @@ def _enforce_rate_limit(
         )
     hits.append(now_ts)
     STATE["rate_limits"][key] = hits
+    if len(STATE["rate_limits"]) > 2000:
+        STATE["rate_limits"] = {
+            k: [t for t in v if t > cutoff]
+            for k, v in STATE["rate_limits"].items()
+            if any(t > cutoff for t in v)
+        }
 
 # Response Models
 class PredictRequest(BaseModel):
     route_id: str = Field(..., examples=["lingayen-to-cubao"])
     offsets_minutes: list[int] = Field(
         default=[0, 30, 60, 120],
+        max_length=12,
         description="Departure offsets in minutes from now (e.g. Now, +30m, +1h, +2h).",
     )
 
@@ -262,7 +269,11 @@ def _load_models_and_resources() -> None:
 
     mongodb_uri = os.getenv("MONGODB_URI")
     if mongodb_uri and "your_mongodb_atlas" not in mongodb_uri:
-        STATE["mongo_client"] = MongoClient(mongodb_uri, serverSelectionTimeoutMS=8000)
+        try:
+            STATE["mongo_client"] = MongoClient(mongodb_uri, serverSelectionTimeoutMS=8000)
+        except Exception as exc:
+            print(f"[startup] Warning: MongoDB connection failed ({exc}); running without DB.")
+            STATE["mongo_client"] = None
 
 
 @asynccontextmanager
