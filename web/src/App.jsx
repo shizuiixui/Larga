@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, RefreshCw, Users } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Users } from "lucide-react";
 import DatePickerPill from "./components/DatePickerPill";
 import LocationBar from "./components/LocationBar";
 import ReportSheet from "./components/ReportSheet";
@@ -45,6 +45,7 @@ export default function App() {
 
   const [forecast, setForecast] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [slowLoad, setSlowLoad] = useState(false);
   const [error, setError] = useState("");
 
   const [locationInfo, setLocationInfo] = useState(null);
@@ -165,6 +166,15 @@ export default function App() {
       { enableHighAccuracy: false, timeout: 8000 }
     );
   }
+
+  useEffect(() => {
+    if (!loading) {
+      setSlowLoad(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowLoad(true), 3500);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   const allTrips = forecast?.trips || [];
   const visibleTrips = expressOnly
@@ -370,6 +380,14 @@ export default function App() {
             {/* Loading / Error / Empty / Trip List */}
             {loading ? (
               <div className="space-y-3">
+                {slowLoad && (
+                  <div className="rounded-2xl bg-white border border-[#E5E7EB] px-4 py-3 flex items-center gap-2.5 text-xs text-[#52525B] shadow-[0_2px_8px_rgba(0,0,0,0.03)]">
+                    <Loader2 className="w-4 h-4 text-[#D93829] animate-spin shrink-0" />
+                    <span>
+                      Waking up Larga&apos;s forecast server (~25s on first visit)...
+                    </span>
+                  </div>
+                )}
                 {[0, 1, 2].map((n) => (
                   <div
                     key={n}
